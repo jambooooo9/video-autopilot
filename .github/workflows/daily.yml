@@ -5,7 +5,7 @@ on:
   schedule:
     # Morocco time: 01:00, 13:00, 19:00
     # GitHub uses UTC (currently Morocco is UTC+1).
-    - cron: "0 0,12,18 * * *"
+    - cron: "7 0,12,18 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
