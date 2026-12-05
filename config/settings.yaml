@@ -68,7 +68,7 @@ publish:
   provider: buffer
   queue: false
   stagger_seconds: 5
-  platforms: [youtube, tiktok, instagram]
+  platforms: [youtube, tiktok]
 
 compliance:
   ai_disclosure: true          # adds AI-assisted note + platform synthetic-media flag
