@@ -65,7 +65,7 @@ def _buffer_request(buffer_key: str, query: str, variables: dict | None = None) 
     return result.get("data", {})
 
 
-def _buffer_channels(buffer_key: str) -> dict:
+def _buffer_channels(buffer_key: str, required_platforms: list[str]) -> dict:
     """Find the three connected channels in the same Buffer organization."""
 
     account_query = """
@@ -97,7 +97,10 @@ def _buffer_channels(buffer_key: str) -> dict:
     }
     """
 
-    required = {"youtube", "tiktok", "instagram"}
+    required = {str(platform).lower() for platform in required_platforms}
+    if not required:
+        raise RuntimeError("No Buffer publishing platforms were configured.")
+
     matching_organizations = []
 
     for organization in organizations:
@@ -125,8 +128,8 @@ def _buffer_channels(buffer_key: str) -> dict:
 
     if len(matching_organizations) == 0:
         raise RuntimeError(
-            "Could not find YouTube, TikTok and Instagram together "
-            "in one active Buffer organization. Check your connected channels."
+            f'Could not find all requested channels ({", ".join(sorted(required))}) '
+            "together in one active Buffer organization. Check your connected channels."
         )
 
     if len(matching_organizations) > 1:
@@ -189,7 +192,7 @@ def _buffer(video: Path, meta: dict, caption: str,
     log("Video uploaded to Cloudinary once.", "ok")
 
     # 2. Find the connected Buffer channels.
-    channels = _buffer_channels(buffer_key)
+    channels = _buffer_channels(buffer_key, platforms)
 
     # 3. Prepare the same video asset for every platform.
     title = str(meta.get("title") or "Built Different")[:100]
@@ -198,17 +201,20 @@ def _buffer(video: Path, meta: dict, caption: str,
         {"video": {"url": media_url}}
     ]
 
-    # Only publish to the requested three platforms.
+    # Publish only to the configured supported platforms.
     requested = {str(p).lower() for p in platforms}
-    targets = ["youtube", "tiktok", "instagram"]
+    supported = {"youtube", "tiktok", "instagram"}
+    unsupported = requested - supported
 
-    targets = [p for p in targets if p in requested]
-
-    if set(targets) != {"youtube", "tiktok", "instagram"}:
+    if unsupported:
         raise RuntimeError(
-            "Publishing is configured to require youtube, tiktok and "
-            "instagram. Update config/settings.yaml first."
+            "Unsupported Buffer publishing platforms: " + ", ".join(sorted(unsupported))
         )
+
+    targets = [p for p in ("youtube", "tiktok", "instagram") if p in requested]
+
+    if not targets:
+        raise RuntimeError("No Buffer publishing platforms were configured.")
 
     mutation = """
     mutation CreatePost($input: CreatePostInput!) {
@@ -319,7 +325,7 @@ def _buffer(video: Path, meta: dict, caption: str,
             "Check Buffer before retrying to avoid duplicate posts."
         )
 
-    log("Same video submitted successfully to all three platforms.", "ok")
+    log("Same video submitted successfully to all requested platforms.", "ok")
 
     return {
         "status": "submitted",
